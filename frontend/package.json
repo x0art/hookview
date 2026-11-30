@@ -1,12 +1,14 @@
 {
-  "name": "hookview-diagram",
+  "name": "hookview",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "React island that renders the JSON Crack graph inside the HookView detail modal",
+  "description": "HookView real-time webhook log dashboard (Vite + React + TS)",
   "scripts": {
+    "dev": "vite",
     "build": "vite build",
-    "dev": "vite build --watch"
+    "test": "vitest run",
+    "lint": "tsc --noEmit"
   },
   "dependencies": {
     "jsoncrack-react": "1.0.5",
@@ -18,7 +20,8 @@
     "@types/react-dom": "18.3.1",
     "@vitejs/plugin-react": "4.3.4",
     "typescript": "5.7.2",
-    "vite": "6.0.5"
+    "vite": "6.0.5",
+    "vitest": "^3.2.4"
   },
   "allowScripts": {
     "esbuild@0.24.0": true

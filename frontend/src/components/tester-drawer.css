@@ -1,0 +1,230 @@
+/* tester-drawer.css — TesterDrawer component styles (spec §3/§4; vanilla
+   static/index.html L821-934 CSS + L1349-1392 markup, ported verbatim with
+   token names already Primer). Drawer elevation shadow is sanctioned (Primer
+   §3.e); no scrim. Motion: translateX only, gated by --dur-slow/--ease-out,
+   killed under prefers-reduced-motion (docs/github-design-spec.md §5). */
+
+.tv-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100dvh;
+  z-index: 60;
+  width: min(480px, 92vw);
+  background: var(--canvas-bg-overlay);
+  border-left: 1px solid var(--border-default);
+  box-shadow: var(--shadow-drawer);
+  transform: translateX(100%);
+  transition: transform var(--dur-slow) var(--ease-out);
+  display: flex;
+  flex-direction: column;
+}
+
+.tv-drawer.open {
+  transform: translateX(0);
+}
+
+.tv-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-muted);
+  flex-shrink: 0;
+}
+
+.tv-drawer-title {
+  font: 600 16px var(--font-sans);
+  color: var(--fg-default);
+}
+
+.tv-drawer-body {
+  overflow-y: auto;
+  padding: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.tv-drawer-footer {
+  padding: 16px;
+  border-top: 1px solid var(--border-muted);
+  background: var(--canvas-bg-subtle);
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tv-section {
+  margin-bottom: 16px;
+}
+
+.tv-section-label {
+  display: block;
+  font: 500 12px var(--font-sans);
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+}
+
+/* ── Preset chips (vanilla L864-879, L3044-3068) ── */
+.tv-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tv-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  min-height: 24px;
+  border-radius: var(--pill);
+  font: 500 12px var(--font-mono);
+  background: var(--label-neutral);
+  color: var(--label-neutral-ink);
+  border: 1px solid color-mix(in srgb, var(--label-neutral-ink) 30%, transparent);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.tv-chip:hover {
+  background: var(--btn-neutral-hover);
+  color: var(--fg-default);
+}
+
+.tv-chip.active {
+  background: var(--label-info);
+  color: var(--label-info-ink);
+  border-color: color-mix(in srgb, var(--label-info-ink) 30%, transparent);
+}
+
+/* ── JSON editor (vanilla L800-816, sizing ported; editor uses 13px per T11) ── */
+.tv-editor {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  padding: 8px 12px;
+  font: 400 13px/1.6 var(--font-mono);
+  color: var(--fg-default);
+  background: var(--canvas-bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  outline: none;
+}
+
+.tv-editor:focus {
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--canvas-bg);
+}
+
+.tv-editor::placeholder {
+  color: var(--fg-subtle);
+}
+
+/* ── File attach (vanilla L881-900, L3070-3104) ── */
+.tv-file-upload {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius);
+  background: var(--canvas-bg-inset);
+  cursor: pointer;
+}
+
+.tv-file-upload:hover {
+  border-color: var(--fg-muted);
+}
+
+.tv-file-label {
+  font: 400 13px var(--font-sans);
+  color: var(--fg-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-file-upload.has-file {
+  border-style: solid;
+  border-color: var(--border-success);
+  background: var(--label-success);
+}
+
+.tv-file-upload.has-file .tv-file-label {
+  color: var(--label-success-ink);
+  font-weight: 500;
+}
+
+.tv-file-remove {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+
+/* ── Response (vanilla L902-934) ── */
+.tv-response {
+  margin-top: 16px;
+}
+
+.tv-response-label {
+  font: 500 12px var(--font-sans);
+  color: var(--fg-muted);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tv-response-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  min-height: 18px;
+  border-radius: var(--pill);
+  font: 500 11px/18px var(--font-mono);
+}
+
+.tv-response-pill.st-success {
+  background: var(--label-success);
+  color: var(--label-success-ink);
+}
+
+.tv-response-pill.st-error {
+  background: var(--label-danger);
+  color: var(--label-danger-ink);
+}
+
+.tv-response-body {
+  margin-top: 6px;
+  padding: 8px 12px;
+  max-height: 200px;
+  overflow: auto;
+  background: var(--canvas-bg-inset);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius);
+  font: 400 12px/1.6 var(--font-mono);
+  color: var(--syntax-fg);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tv-response-body:empty {
+  display: none;
+}
+
+/* ── Buttons + close icon: shared .btn/.btn-icon tiers from chrome.css
+      (T8, spec §3.b); the drawer adds no local button styling. ── */
+
+/* Reduced motion: drawer shows instantly, no transition (docs §5 block). */
+@media (prefers-reduced-motion: reduce) {
+  .tv-drawer {
+    transition: none;
+    transform: none;
+  }
+}

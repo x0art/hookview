@@ -1,24 +1,28 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { resolve } from "node:path";
 
-// The bundle is served by FastAPI from static/app, so asset URLs are relative
-// to /app/. `base` must match the mount point or the hashed asset paths 404.
+// Single-app build: relative asset URLs (base "./") so the FastAPI `GET /`
+// handler serving frontend/dist/index.html resolves ./assets/... against /.
+// Dev server proxies all API routes to the backend on :8000.
 export default defineConfig({
   plugins: [react()],
-  base: "/app/",
+  base: "./",
   build: {
-    outDir: resolve(__dirname, "../static/app"),
+    outDir: "dist",
     emptyOutDir: true,
-    // A single predictable entry file keeps the index.html script tag stable
-    // across rebuilds, so committing build output never churns the tag.
-    rollupOptions: {
-      output: {
-        entryFileNames: "island.js",
-        chunkFileNames: "chunk-[hash].js",
-        assetFileNames: "island[extname]",
-      },
+  },
+  server: {
+    proxy: {
+      "/webhook": { target: "http://localhost:8000" },
+      "/stream": { target: "http://localhost:8000" },
+      "/logs": { target: "http://localhost:8000" },
+      "/dbs": { target: "http://localhost:8000" },
+      "/uploads": { target: "http://localhost:8000" },
+      "/x0art": { target: "http://localhost:8000" },
     },
-    target: "es2020",
+  },
+  test: {
+    globals: false,
+    environment: "node",
   },
 });

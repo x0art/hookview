@@ -1,0 +1,256 @@
+/* modal.css — DetailModal + KeysTree styling (vanilla static/index.html
+   L937-1119 CSS, L1395-1437 markup; T9 brief §3 modal elevation).
+
+   chrome.css already carries the .toast/.bulk-bar elevation rules but NOT
+   the modal: the modal shadow (spec §7.5: shadows only on modal/drawer/
+   toast) lives here, using tokens.css's --shadow-lg / --scrim /
+   --canvas-bg-overlay — no new tokens, no redefinition of elevation. */
+
+/* ── Modal scrim + panel (vanilla L937-964, Primer spec §3.e) ──
+   Motion: scrim opacity 150ms (--dur-base) + modal scale(.98→1) + opacity
+   150ms, --ease-out (vanilla L945-963 exact keyframes/durations). */
+/* DetailModal mounts in the closed state (no .open) and flips to .open one
+   rAF after entry (DetailModal.tsx), so the vanilla's 150ms scrim/panel
+   transition (L945-963) actually animates on open. */
+.modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--scrim);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.modal-scrim.open { opacity: 1; }
+.modal-scrim.fullscreen {
+  background: var(--canvas-bg);
+}
+
+.modal {
+  background: var(--canvas-bg-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 64px);
+  display: flex;
+  flex-direction: column;
+  transform: scale(.98);
+  opacity: 0;
+  transition: transform var(--dur-base) var(--ease-out),
+              opacity var(--dur-base) var(--ease-out);
+  z-index: 51;
+}
+.modal-scrim.open .modal { transform: scale(1); opacity: 1; }
+.modal.fullscreen {
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  height: 56px;
+  border-bottom: 1px solid var(--border-muted);
+  flex-shrink: 0;
+}
+.modal-title { font: 600 20px var(--font-sans); color: var(--fg-default); line-height: 1.2; }
+.modal-id { font: 500 14px var(--font-mono); color: var(--fg-muted); }
+.modal-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 12px var(--font-mono);
+  color: var(--fg-subtle);
+  overflow: hidden;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* T9 header additions: level badge + status dot next to the kind label.
+   .level-* tints come from log-table.css (T7's port of L615-618); the
+   .modal-level-badge here just sizes it for the header row. */
+.modal-level-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  min-height: 16px;
+  border-radius: var(--pill);
+  font: 500 11px/16px var(--font-sans);
+  letter-spacing: .02em;
+  flex-shrink: 0;
+}
+.modal-meta .status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--fg-subtle);
+}
+.modal-kind { font: 400 12px var(--font-mono); color: var(--fg-muted); flex-shrink: 0; }
+
+.modal-header-actions { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
+.modal-icon-btn {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  transition: background-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+.modal-icon-btn:hover { background: var(--btn-neutral-hover); color: var(--fg-default); }
+.modal-icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.modal-icon-btn .icon-collapse { display: none; }
+.modal-icon-btn.is-fullscreen .icon-expand { display: none; }
+.modal-icon-btn.is-fullscreen .icon-collapse { display: block; }
+
+/* ── Primer tabs (§3.e, vanilla L993-1036) ── */
+.modal-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-default);
+  flex-shrink: 0;
+}
+.modal-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  font: 500 14px var(--font-sans);
+  color: var(--fg-muted);
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.modal-tab svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.modal-tab:hover { color: var(--fg-default); background: var(--canvas-bg-subtle); }
+.modal-tab[aria-selected="true"] {
+  color: var(--fg-default);
+  border-bottom-color: var(--accent-emphasis);
+  font-weight: 600;
+}
+.modal-tab-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  min-width: 20px;
+  min-height: 18px;
+  border-radius: var(--pill);
+  background: var(--label-neutral);
+  color: var(--label-neutral-ink);
+  font: 500 11px/18px var(--font-mono);
+  text-align: center;
+}
+
+.modal-body { overflow-y: auto; flex: 1; min-height: 0; }
+.modal-panel { display: none; padding: 16px; }
+.modal-panel[data-active="true"] { display: block; }
+#panelKeys { max-height: 60vh; overflow: auto; }
+
+/* ── Keys tree (vanilla L1040-1095) ── */
+.ktree { font: 400 12px/1.6 var(--font-mono); color: var(--syntax-fg); }
+.knode { }
+.krow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: var(--radius-sm);
+  min-height: 24px;
+}
+.krow:hover { background: var(--canvas-bg-subtle); }
+.kdisclosure {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--fg-subtle);
+  flex-shrink: 0;
+  padding: 0;
+}
+.kdisclosure:disabled { cursor: default; }
+.kdisclosure svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  stroke: none;
+  transform: rotate(90deg);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.knode.open > .krow > .kdisclosure svg { transform: rotate(180deg); }
+.kkey { color: var(--syntax-key); font-weight: 500; word-break: break-word; }
+.kkey.is-index { color: var(--syntax-number); }
+.kkey.is-empty { color: var(--syntax-null); font-style: italic; }
+.kcolon { color: var(--fg-subtle); }
+.ksummary { color: var(--fg-subtle); font-size: 11px; }
+.kvalue {
+  color: var(--syntax-string);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 480px;
+}
+.kvalue.v-string { color: var(--syntax-string); }
+.kvalue.v-number { color: var(--syntax-number); }
+.kvalue.v-boolean { color: var(--syntax-bool); }
+.kvalue.v-null { color: var(--syntax-null); }
+.kcopy {
+  width: 20px;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--fg-subtle);
+  border-radius: var(--radius-sm);
+  opacity: 0;
+  flex-shrink: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.kcopy:hover { color: var(--fg-default); background: var(--btn-neutral-hover); }
+.krow:hover .kcopy { opacity: 1; }
+.kcopy svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.kchildren { margin-left: 16px; border-left: 1px solid var(--border-muted); padding-left: 8px; }
+.kmore { padding: 4px; }
+.kmore-btn {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  color: var(--fg-accent);
+  font: 500 12px var(--font-sans);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+}
+.kmore-btn:hover { background: var(--canvas-bg-subtle); }
+.krow > .payload-type-badge { margin-left: 4px; }
+
+/* ── Diagram placeholder: T10 owns the panel (diagram.css carries the
+   skeleton + fallback styles; this file keeps only the slot box). */
+.diagram-slot { position: relative; min-height: 320px; }
+
+/* ── Motion gates (§5) ── */
+@media (prefers-reduced-motion: reduce) {
+  .modal-scrim, .modal, .kdisclosure svg, .kcopy {
+    transition: none !important;
+    animation: none !important;
+  }
+}

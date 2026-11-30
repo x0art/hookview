@@ -1,0 +1,156 @@
+/* ════════════════════════════════════════════════════════════════════
+   1. PRIMER DESIGN TOKENS — light + dark, exact values per spec §1
+   ════════════════════════════════════════════════════════════════════ */
+
+:root {
+  color-scheme: light;
+
+  /* 1.1 Surfaces */
+  --canvas-bg: #ffffff;
+  --canvas-bg-subtle: #f6f8fa;
+  --canvas-bg-inset: #eaeef2;
+  --canvas-bg-overlay: #ffffff;
+  --canvas-bg-sticky: #ffffff;
+  --border-default: #d1d9e0;
+  --border-muted: #d5d9de;
+  --border-accent: #0969da;
+  --border-success: #1a7f37;
+  --border-danger: #cf222e;
+  --border-attention: #9a6700;
+
+  /* 1.2 Foreground */
+  --fg-default: #1f2328;
+  --fg-muted: #656d76;
+  --fg-subtle: #6e7781;
+  --fg-on-emphasis: #ffffff;
+  --fg-accent: #0969da;
+  --fg-success: #1a7f37;
+  --fg-danger: #cf222e;
+  --fg-attention: #9a6700;
+  --fg-neutral: #656d76;
+  --fg-purple: #8250df;
+
+  /* 1.3 Accents / fills */
+  --accent-emphasis: #1f883d;
+  --accent-emphasis-hover: #2da44e;
+  --accent-emphasis-active: #238636;
+  --btn-neutral-bg: #f6f8fa;
+  --btn-neutral-hover: #eef1f4;
+  --btn-neutral-active: #e6eaef;
+  --btn-danger-bg: #da3633;
+  --btn-danger-hover: #f85149;
+  --btn-danger-text: #ffffff;
+
+  /* 1.4 Label tints (bg / ink pairs) */
+  --label-success: #dafbe1;    --label-success-ink: #1a7f37;
+  --label-danger: #ffebe9;     --label-danger-ink: #cf222e;
+  --label-attention: #fff8c5;  --label-attention-ink: #9a6700;
+  --label-neutral: #f3f4f6;    --label-neutral-ink: #656d76;
+  --label-info: #ddf4ff;       --label-info-ink: #0969da;
+  --label-purple: #fbefff;     --label-purple-ink: #8250df;
+
+  /* 1.5 Shadows, radii, motion, scrim */
+  --shadow-sm: 0 1px 1px rgba(31,35,40,.05);
+  --shadow-md: 0 3px 6px rgba(31,35,40,.08);
+  --shadow-lg: 0 8px 24px rgba(31,35,40,.12);
+  --shadow-drawer: 3px 0 12px rgba(31,35,40,.12);
+  --focus-ring: rgba(9,105,218,.4);
+  --scrim: rgba(255,255,255,0.5);
+  --radius: 6px;
+  --radius-sm: 3px;
+  --pill: 999px;
+  --dur-fast: 100ms;
+  --dur-base: 150ms;
+  --dur-slow: 200ms;
+  /* per spec §4: ease-out class curve substituted for the vanilla cubic-bezier(0, 0, 1, 1) */
+  --ease-out: cubic-bezier(0.33, 0, 0.67, 1);
+
+  /* 1.6 Syntax colors */
+  --syntax-fg: #1f2328;
+  --syntax-key: #0550ae;
+  --syntax-string: #0a3069;
+  --syntax-number: #0550ae;
+  --syntax-bool: #953800;
+  --syntax-null: #656d76;
+
+  /* Fonts (§2 — GitHub system stacks, no web fonts) */
+  --font-sans: -apple-system, "system-ui", "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Column grid (§3.c) */
+  --col-idx: 44px;
+  --col-level: 84px;
+  --col-time: 150px;
+  --col-event: minmax(180px, 1.2fr);
+  --col-payload: minmax(120px, 1fr);
+  --col-status: 72px;
+  --col-actions: 56px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 1.1 Surfaces */
+  --canvas-bg: #0d1117;
+  --canvas-bg-subtle: #161b22;
+  --canvas-bg-inset: #010409;
+  --canvas-bg-overlay: #161b22;
+  --canvas-bg-sticky: #0d1117;
+  --border-default: #30363d;
+  --border-muted: #21262d;
+  --border-accent: #2f81f7;
+  --border-success: #238636;
+  --border-danger: #f85149;
+  --border-attention: #d29922;
+
+  /* 1.2 Foreground */
+  --fg-default: #e6edf3;
+  --fg-muted: #7d8590;
+  --fg-subtle: #8d959f;
+  --fg-on-emphasis: #ffffff;
+  --fg-accent: #2f81f7;
+  --fg-success: #3fb950;
+  --fg-danger: #f85149;
+  --fg-attention: #d29922;
+  --fg-neutral: #6e7781;
+  --fg-purple: #8957e5;
+
+  /* 1.3 Accents / fills */
+  --accent-emphasis: #238636;
+  --accent-emphasis-hover: #2ea043;
+  --accent-emphasis-active: #26a641;
+  --btn-neutral-bg: #21262d;
+  --btn-neutral-hover: #30363d;
+  --btn-neutral-active: #282e36;
+  --btn-danger-bg: #da3633;
+  --btn-danger-hover: #f85149;
+  --btn-danger-text: #ffffff;
+
+  /* 1.4 Label tints */
+  --label-success: #033a1d;    --label-success-ink: #3fb950;
+  --label-danger: #490202;      --label-danger-ink: #f85149;
+  --label-attention: #422800;   --label-attention-ink: #d29922;
+  --label-neutral: #3d444d;     --label-neutral-ink: #8d959f;
+  --label-info: #053061;        --label-info-ink: #2f81f7;
+  --label-purple: #27114e;      --label-purple-ink: #8957e5;
+
+  /* 1.5 Shadows, ring, scrim */
+  --shadow-sm: 0 1px 1px rgba(1,4,9,.25);
+  --shadow-md: 0 3px 6px rgba(1,4,9,.40);
+  --shadow-lg: 0 8px 24px rgba(1,4,9,.60);
+  --shadow-drawer: 3px 0 12px rgba(1,4,9,.60);
+  --focus-ring: rgba(47,129,247,.4);
+  --scrim: rgba(1,4,9,0.8);
+
+  /* 1.6 Syntax colors */
+  --syntax-fg: #e6edf3;
+  --syntax-key: #79b8ff;
+  --syntax-string: #3fb950;
+  --syntax-number: #d2a8ff;
+  --syntax-bool: #d29922;
+  --syntax-null: #8d959f;
+
+  /* §6: dark-theme primary buttons render 600-weight (Primer audit fix). */
+  --btn-primary-weight: 600;
+}
+:root { --btn-primary-weight: 500; }

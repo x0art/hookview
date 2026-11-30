@@ -337,22 +337,8 @@ app.add_middleware(
 # The diagram island is ~850KB gzipped, so compress text assets in transit.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
-# ── Diagram island assets ──────────────────────────────────────────────────
-# The JSON Crack diagram is a prebuilt React bundle (see frontend/). It is
-# committed under static/app/ so the app runs without a Node toolchain; the
-# mount only serves files, it never builds them.
-
-STATIC_APP_DIR = Path(__file__).parent / "static" / "app"
-if STATIC_APP_DIR.is_dir():
-    app.mount("/app", StaticFiles(directory=str(STATIC_APP_DIR)), name="app")
-else:
-    # Not fatal: the rest of the UI works, and the diagram tab reports the
-    # missing bundle rather than the server refusing to start.
-    print(
-        f"WARNING: {STATIC_APP_DIR} not found - the detail modal's Diagram tab "
-        "will be unavailable. Build it with: cd frontend && npm install && npm run build",
-        file=sys.stderr,
-    )
+# The JSON Crack diagram now ships inside the main frontend bundle
+# (frontend/dist/assets, lazily loaded); there is no separate island to mount.
 
 
 # ── Auth ───────────────────────────────────────────────────────────────────
@@ -1530,9 +1516,30 @@ async def activate_database(request: ActivateDbRequest):
 
 # ── Frontend ───────────────────────────────────────────────────────────────
 
+FRONTEND_DIST = Path(__file__).parent / "frontend" / "dist"
+
+if FRONTEND_DIST.is_dir():
+    # Serve the built Vite app's assets at /assets/* so the SPA boots. The
+    # entry index.html itself is served by GET / (below), which reads the file
+    # directly so the app can run even if dist was just rebuilt.
+    app.mount(
+        "/assets",
+        StaticFiles(directory=str(FRONTEND_DIST / "assets")),
+        name="frontend-assets",
+    )
+else:
+    print(
+        f"WARNING: {FRONTEND_DIST} not found - the dashboard will be unavailable. "
+        "Build it with: cd frontend && npm install && npm run build",
+        file=sys.stderr,
+    )
+
+
 @app.get("/", include_in_schema=False)
 async def index():
-    html_path = Path(__file__).parent / "static" / "index.html"
+    html_path = FRONTEND_DIST / "index.html"
+    if not html_path.is_file():
+        raise HTTPException(status_code=503, detail="Dashboard build missing (frontend/dist)")
     return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
 
 

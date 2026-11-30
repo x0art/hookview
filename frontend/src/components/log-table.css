@@ -1,0 +1,383 @@
+/* ════════════════════════════════════════════════════════════════════
+   log-table.css — T7 table chrome: scroll layout, virtual grid, rows,
+   skeletons, empty state, jump pill, status footer, LIVE dot.
+
+   Behavioral/visual source: static/index.html (the shipped Primer
+   reference). Ports, with exact L-ranges:
+   - L179   html,body { height:100dvh; overflow:hidden }
+   - L490-500 .log-shell / .log-container (overflow-anchor, scroll-padding-top:40px)
+   - L548-555 column grid: var(--col-idx) var(--col-level) var(--col-time)
+     var(--col-event) var(--col-payload) var(--col-status) var(--col-actions)
+   - L557-600 sticky head, col-select, row cells
+   - L602-643 status dot, spacer, payload cell + type badges, file link
+   - L645-663 row action icons (24px hit / 16px glyph, hover reveal)
+   - L664-676 row-in keyframe (data-fresh), skeleton shimmer block
+   - L678-692 empty state
+   - L694-721 jump pill (absolute bottom-center in .log-shell)
+   - L724-754 live pill + live-pulse keyframe (2s, verbatim)
+   - L1174-1179 + L1187-1198 reduced-motion gates + ≤560px media block
+     (the auth-row half of that block lives in T8's chrome.css)
+   - L525-542 status footer bar
+   - The .btn/.btn-primary base + .live/.live-dot/live-pulse are owned by
+     T8's chrome.css (L55-95, L361-388) — referenced, not redefined here.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* L179 — only the log panel scrolls; the page itself never does. */
+html, body {
+  height: 100dvh;
+  overflow: hidden;
+}
+/* Hallmark floor: no page-level horizontal scroll leakage. */
+html, body { overflow-x: clip; }
+
+/* ── Shell: the scroll container's column (vanilla .log-shell L491) ── */
+.log-shell {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* L492-499 — the only scroller; 40px scroll-padding matches the 40px
+   sticky thead so focus-landed rows are never obscured (§6). */
+.log-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: auto;
+  position: relative;
+  scroll-padding-top: 40px;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   LOG GRID — virtualized (vanilla §5, L548-676)
+   ════════════════════════════════════════════════════════════════════ */
+.log-grid { width: 100%; }
+.log-grid-head,
+.log-row {
+  display: grid;
+  grid-template-columns: var(--col-idx) var(--col-level) var(--col-time)
+                         var(--col-event) var(--col-payload) var(--col-status) var(--col-actions);
+  column-gap: 8px;
+  min-height: 40px;
+  align-items: center;
+}
+
+.log-grid-head {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  background: var(--canvas-bg-sticky);
+  border-bottom: 1px solid var(--border-default);
+  padding: 0 16px;
+}
+.log-grid-head > div {
+  font: 500 12px var(--font-sans);
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  padding: 8px 0;
+}
+
+.col-select { display: flex; justify-content: center; }
+.col-select input {
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent-emphasis);
+  cursor: pointer;
+}
+
+.log-row {
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border-muted);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.log-row:hover { background: var(--canvas-bg-subtle); }
+.log-row.row-selected { background: var(--label-info); }
+.log-row.row-selected:hover { background: var(--label-info); }
+
+.log-row > div {
+  font: 400 12px var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--fg-default);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.log-row .col-select { justify-content: center; }
+.log-row .col-level { font-family: var(--font-sans); }
+.log-row .col-event { font-family: var(--font-sans); }
+.log-row .col-status { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); }
+
+/* Level badge (L1801-1806 markup; colors via spec §8 migration map:
+   level-* → label tints, L615-618 of github-design-spec.md). */
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  min-height: 16px;
+  border-radius: var(--pill);
+  font: 500 11px/16px var(--font-sans);
+  letter-spacing: .02em;
+}
+.level-info  { background: var(--label-neutral);  color: var(--label-neutral-ink); }
+.level-debug { background: var(--label-info);     color: var(--label-info-ink); }
+.level-ok    { background: var(--label-success);   color: var(--label-success-ink); }
+.level-warn  { background: var(--label-attention); color: var(--label-attention-ink); }
+.level-error { background: var(--label-danger);    color: var(--label-danger-ink); }
+
+/* status dot (§3.c): 8px circle, class-color (L602-610) */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--fg-subtle);
+}
+.status-dot.st-ok   { background: var(--fg-success); }
+.status-dot.st-warn { background: var(--fg-attention); }
+.status-dot.st-err  { background: var(--fg-danger); }
+
+/* spacer rows keep the grid shape so scrollbar math stays uniform (L645-646) */
+.log-spacer { display: block; }
+
+/* payload cell (L613-625) */
+.payload-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.payload-cell.pretty { white-space: pre-wrap; word-break: break-word; }
+.payload-cell .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.payload-cell.pretty .msg {
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* type badges (L617-636) */
+.payload-type-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  min-height: 16px;
+  border-radius: var(--pill);
+  font: 500 11px/16px var(--font-mono);
+  flex-shrink: 0;
+}
+.type-object  { background: var(--label-info);      color: var(--label-info-ink); }
+.type-array   { background: var(--label-purple);    color: var(--label-purple-ink); }
+.type-string  { background: var(--label-success);   color: var(--label-success-ink); }
+.type-number  { background: var(--label-attention); color: var(--label-attention-ink); }
+.type-boolean { background: var(--label-neutral);   color: var(--label-neutral-ink); }
+.type-null    { background: var(--canvas-bg-inset); color: var(--fg-subtle); }
+
+/* file link (L638-643) */
+.log-file { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.log-file a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-accent);
+  text-decoration: none;
+  overflow: hidden;
+  font: 400 11px var(--font-mono);
+}
+.log-file a:hover { text-decoration: underline; }
+.log-file svg { width: 12px; height: 12px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; }
+
+/* row action icons (§3.c: 24px hit, 16px glyph, reveal on hover, L645-663) */
+.col-actions { display: flex; justify-content: flex-end; align-items: center; gap: 2px; }
+.row-action {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out),
+              background-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+.row-action svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.log-row:hover .row-action,
+.row-action:focus-visible,
+.row-action:focus { opacity: 1; }
+.row-action:hover { background: var(--btn-neutral-hover); color: var(--fg-default); }
+.row-delete:hover { color: var(--fg-danger); }
+.row-action.copied { color: var(--fg-success); opacity: 1; }
+@media (hover: none) { .row-action { opacity: 1; } }
+
+/* new-row entry animation (§5: row-in, opacity+transform only, L664-666) */
+@keyframes row-in { from { opacity: 0; transform: translateY(-4px); } }
+.log-row[data-fresh="true"] { animation: row-in 150ms var(--ease-out); }
+
+/* skeleton rows (L664-676): a bar shimmering via transform+opacity only */
+.log-row.row-loading { border: none; }
+.log-row.row-loading > div { position: relative; }
+.log-row.row-loading > div::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 8px;
+  top: 50%;
+  height: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--canvas-bg-inset);
+  transform: translateY(-50%);
+  opacity: 1;
+  animation: skeleton-pulse 1200ms var(--ease-out) infinite;
+}
+/* Skeleton shimmer: opacity-only breathing (no background-color keyframes),
+   gated under reduced-motion below. */
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: .45; }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   Empty state (§3.h, L678-692 + L1299-1308 markup)
+   ════════════════════════════════════════════════════════════════════ */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 48px 16px;
+  text-align: center;
+  min-height: 240px;
+  justify-content: center;
+}
+.empty-state svg {
+  width: 24px;
+  height: 24px;
+  color: var(--fg-subtle);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+.empty-state h3 { font: 500 24px var(--font-sans); color: var(--fg-default); line-height: 1.2; }
+.empty-state p { font: 400 14px var(--font-sans); color: var(--fg-muted); max-width: 320px; }
+.empty-state .hint { font-size: 12px; color: var(--fg-subtle); }
+.empty-state .btn { margin-top: 8px; }
+
+/* The CTA reuses T8's shared .btn / .btn-primary (chrome.css L55-88) —
+   no button base is duplicated here. */
+
+/* ════════════════════════════════════════════════════════════════════
+   Jump pill (vanilla L694-721): absolute in .log-shell, bottom-center,
+   transform+opacity transition only
+   ════════════════════════════════════════════════════════════════════ */
+.jump-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translate(-50%, 8px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border: none;
+  border-radius: var(--pill);
+  background: var(--accent-emphasis);
+  color: var(--fg-on-emphasis);
+  font: 500 13px var(--font-sans);
+  box-shadow: var(--shadow-md);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out),
+              transform var(--dur-base) var(--ease-out);
+  z-index: 20;
+}
+.jump-pill svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+.jump-pill.visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+
+/* ════════════════════════════════════════════════════════════════════
+   Status footer bar (§3.a.4, L525-542)
+   ════════════════════════════════════════════════════════════════════ */
+.status-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 32px;
+  padding: 0 16px;
+  background: var(--canvas-bg-subtle);
+  border-top: 1px solid var(--border-muted);
+  font: 400 12px var(--font-mono);
+  color: var(--fg-muted);
+  flex-shrink: 0;
+}
+.status-footer a { color: var(--fg-accent); text-decoration: none; }
+.status-footer a:hover { text-decoration: underline; }
+.status-footer .footer-left,
+.status-footer .footer-right { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.status-footer .footer-db {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   LIVE indicator (§3.f)
+   NOTE: the .live / .live-dot / live-pulse CSS (incl. the 2s pulse keyframe,
+   vanilla L724-754) is owned by T8's chrome.css (there L361-388) — this
+   file deliberately does not duplicate it. LiveDot.tsx renders the markup.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ════════════════════════════════════════════════════════════════════
+   Focus (spec §3: :focus-visible → 4px ring, instant)
+   ════════════════════════════════════════════════════════════════════ */
+.log-container:focus-visible,
+.btn:focus-visible,
+.jump-pill:focus-visible,
+.status-footer a:focus-visible,
+.log-select:focus-visible,
+.col-select input:focus-visible,
+.row-action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+.log-container:focus-visible {
+  /* the container is the keyboard target (role=grid); ring on its edge. */
+  box-shadow: inset 0 0 0 4px var(--focus-ring);
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   MOTION GATES — prefers-reduced-motion (vanilla L1174-1179, L752-753)
+   ════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .log-row[data-fresh="true"] { animation: none !important; }
+  .log-row, .jump-pill, .btn, .row-action {
+    animation: none !important;
+    transition: none !important;
+  }
+  .log-row.row-loading > div::before { animation: none !important; }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   RESPONSIVE ≤560px (vanilla L1187-1198, table half — the auth-row part
+   is T8's chrome.css): payload column dropped (0fr + display:none),
+   narrowed time/level/event, tighter gap. Row height stays 40px
+   (ROW_H_MOBILE = ROW_H, vanilla L1575), so the virtualizer math
+   is unchanged on mobile.
+   ════════════════════════════════════════════════════════════════════ */
+@media (max-width: 560px) {
+  :root, :root[data-theme="dark"] {
+    --col-time: 110px;
+    --col-event: 1fr;
+    --col-payload: 0fr;
+    --col-level: 64px;
+  }
+  .col-payload { display: none; }
+  .log-grid-head, .log-row { column-gap: 4px; }
+  .log-row, .log-grid-head { padding: 0 8px; }
+}

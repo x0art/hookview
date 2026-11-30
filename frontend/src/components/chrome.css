@@ -1,0 +1,465 @@
+/* ════════════════════════════════════════════════════════════════════
+   CHROME — app shell, buttons, inputs, header, auth row, toolbar,
+   bulk bar, flash, toasts.
+   Ported from static/index.html (CSS L213-535, 726-797, 1132-1169,
+   L1187-1200 mobile block); values remapped to the tokens.css vars
+   (spec §8 migration map). No new tokens, no radius >6px, shadows only
+   on the toast (spec §7.5).
+   T7 owns log-table.css (grid/rows/spacer/skeletons) and the media block's
+   table part; T8 owns the auth-row part of the ≤560px block below.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ── Reset / base (static L177-214) — T8's shell lives in this file ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100dvh; overflow: hidden; }
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  background: var(--canvas-bg);
+  color: var(--fg-default);
+}
+::selection { background: var(--label-info); color: var(--canvas-bg); }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--fg-subtle) 45%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--fg-subtle) 70%, transparent);
+  background-clip: content-box;
+  border: 2px solid transparent;
+}
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--fg-subtle) 45%, transparent) transparent; }
+
+/* §6 focus-visible: 4px ring everywhere, never removed (static L205-209).
+   The global rule catches every control; the .input override below narrows
+   the ring to 3px exactly as the vanilla does (L211). */
+:focus { outline: none; }
+:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--focus-ring); }
+
+button { font: inherit; color: inherit; }
+svg { display: block; }
+
+@media (prefers-contrast: more) {
+  :root { --border-default: #6e7781; }
+  :root[data-theme="dark"] { --border-default: #8d959f; }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   BUTTONS — three tiers (§3.b, static L225-303)
+   ════════════════════════════════════════════════════════════════════ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  font: 500 14px/20px var(--font-sans);
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--dur-base) var(--ease-out),
+              border-color var(--dur-base) var(--ease-out);
+}
+.btn:disabled { opacity: .5; cursor: default; }
+.btn .btn-ico, .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+.btn-neutral {
+  background: var(--btn-neutral-bg);
+  color: var(--fg-default);
+  border-color: var(--border-default);
+}
+.btn-neutral:hover:not(:disabled) { background: var(--btn-neutral-hover); }
+.btn-neutral:active:not(:disabled) { background: var(--btn-neutral-active); }
+
+.btn-primary {
+  background: var(--accent-emphasis);
+  color: var(--fg-on-emphasis);
+  border-color: var(--border-success);
+  font-weight: var(--btn-primary-weight);
+}
+.btn-primary:hover:not(:disabled) { background: var(--accent-emphasis-hover); }
+.btn-primary:active:not(:disabled) { background: var(--accent-emphasis-active); }
+
+.btn-danger {
+  background: var(--btn-danger-bg);
+  color: var(--btn-danger-text);
+  border-color: var(--border-danger);
+}
+.btn-danger:hover:not(:disabled) { background: var(--btn-danger-hover); }
+.btn-danger:active:not(:disabled) { background: #ae312e; }
+
+/* icon-only button: 28×28, 16px glyph (§3.a, static L269-291) */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  color: var(--fg-muted);
+  transition: background-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+.btn-icon:hover:not(:disabled) {
+  background: var(--btn-neutral-hover);
+  color: var(--fg-default);
+}
+.btn-icon:disabled { opacity: .5; cursor: default; }
+.btn-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.btn-icon svg.fill { fill: currentColor; stroke: none; }
+
+/* text button: no bg, accent color, hover underline (static L294-303) */
+.btn-text {
+  background: none;
+  border: none;
+  padding: 4px 8px;
+  font: 500 13px var(--font-sans);
+  color: var(--fg-accent);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.btn-text:hover:not(:disabled) { text-decoration: underline; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   APP SHELL (§3.a, static L314-347) — T8's composition (Header/AuthRow/
+   Toolbar/BulkBar/LogTable/StatusFooter) mounts inside .app.
+   ════════════════════════════════════════════════════════════════════ */
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* ── Masthead header, 56px (static L323-347) ── */
+.header {
+  height: 56px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 16px;
+  background: var(--canvas-bg-sticky);
+  border-bottom: 1px solid var(--border-default);
+  z-index: 30;
+}
+.header-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+
+.logo {
+  width: 32px; height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-emphasis);
+  color: var(--fg-on-emphasis);
+  display: flex; align-items: center; justify-content: center;
+  font: 600 16px var(--font-sans);
+  flex-shrink: 0;
+}
+.app-name { font: 600 16px var(--font-sans); color: var(--fg-default); }
+
+/* ── Auth row: API key + connect (static L350-360) ── */
+.auth-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: var(--canvas-bg-subtle);
+  border-bottom: 1px solid var(--border-muted);
+  flex-shrink: 0;
+}
+.auth-row .input { flex: 1 1 220px; }
+.auth-label { font: 500 12px var(--font-sans); color: var(--fg-muted); flex-shrink: 0; }
+/* auth error hint under the input (T8 addition, label-style) */
+.auth-hint {
+  font: 400 12px var(--font-mono);
+  color: var(--fg-danger);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* ── Toolbar / filters row (static L363-404) ── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  background: var(--canvas-bg-subtle);
+  border-bottom: 1px solid var(--border-muted);
+  flex-shrink: 0;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 220px;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--canvas-bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  color: var(--fg-subtle);
+  transition: border-color var(--dur-base) var(--ease-out),
+              background-color var(--dur-base) var(--ease-out);
+}
+.search-box svg { width: 14px; height: 14px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.search-box:focus-within {
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--canvas-bg);
+}
+.search-box input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  font: 400 14px var(--font-mono);
+  color: var(--fg-default);
+  outline: none;
+  min-width: 0;
+}
+.search-box input::placeholder { color: var(--fg-subtle); }
+
+.match-count { font: 500 12px var(--font-sans); color: var(--fg-muted); white-space: nowrap; }
+
+/* DB picker styled as a neutral button (static L409-422) */
+.db-picker {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 28px;
+  max-width: 180px;
+  padding: 0 24px 0 10px;
+  font: 500 13px var(--font-mono);
+  color: var(--fg-default);
+  background: var(--btn-neutral-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='%238d959f' d='M4.22 6.22a.75.75 0 0 1 1.06 0L8 8.94l2.72-2.72a.75.75 0 1 1 1.06 1.06l-3.25 3.25a.75.75 0 0 1-1.06 0L4.22 7.28a.75.75 0 0 1 0-1.06z'/%3E%3C/svg%3E") no-repeat right 8px center;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.db-picker:hover { background-color: var(--btn-neutral-hover); }
+
+/* Toggle switches (auto-scroll / pretty-print, static L425-462) */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  cursor: pointer;
+  color: var(--fg-muted);
+  font: 500 13px var(--font-sans);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.toggle:hover { background: var(--btn-neutral-hover); color: var(--fg-default); }
+.toggle-track {
+  position: relative;
+  width: 28px; height: 16px;
+  border-radius: var(--pill);
+  background: var(--btn-neutral-bg);
+  border: 1px solid var(--border-default);
+  transition: background-color var(--dur-base) var(--ease-out),
+              border-color var(--dur-base) var(--ease-out);
+  flex-shrink: 0;
+}
+.toggle-knob {
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  background: var(--fg-subtle);
+  transform: translateY(-50%);
+  transition: transform var(--dur-base) var(--ease-out),
+              background-color var(--dur-base) var(--ease-out);
+}
+.toggle-track.active { background: var(--accent-emphasis); border-color: var(--border-success); }
+.toggle-track.active .toggle-knob { transform: translate(13px, -50%); background: #fff; }
+
+/* ── Main log column (static L465-466) — hosts T7's LogTable ── */
+.main-area { flex: 1; min-height: 0; display: flex; }
+.log-column { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+/* Bulk bar slides in below the toolbar (§3.c, static L469-488).
+   The motion spec pins 150ms (--dur-base) + --ease-out; transform +
+   opacity only. T8 keeps the bar mounted while it is sliding out
+   (.leaving) and unmounts it after the transition (BulkBar.tsx). */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  background: var(--label-neutral);
+  border-bottom: 1px solid var(--border-muted);
+  flex-shrink: 0;
+  transform: translateY(-40px);
+  opacity: 0;
+  transition: transform var(--dur-base) var(--ease-out),
+              opacity var(--dur-base) var(--ease-out);
+  overflow: hidden;
+  z-index: 25;
+}
+.bulk-bar.shown { transform: translateY(0); opacity: 1; }
+.bulk-bar.leaving { transform: translateY(-40px); opacity: 0; }
+.bulk-bar:not(.leaving) { transition: none; }
+.bulk-count { font: 500 13px var(--font-sans); color: var(--fg-default); white-space: nowrap; }
+.bulk-bar .btn { height: 28px; padding: 2px 10px; font-size: 13px; }
+
+/* Flash (inline, under toolbar, pushes content — §3.g, static L502-523) */
+.flash {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border-muted);
+  font: 400 14px var(--font-sans);
+  flex-shrink: 0;
+}
+.flash svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.flash-error { background: var(--label-danger); color: var(--label-danger-ink); border-color: color-mix(in srgb, var(--label-danger-ink) 30%, transparent); }
+.flash-success { background: var(--label-success); color: var(--label-success-ink); border-color: color-mix(in srgb, var(--label-success-ink) 30%, transparent); }
+.flash-attention { background: var(--label-attention); color: var(--label-attention-ink); border-color: color-mix(in srgb, var(--label-attention-ink) 30%, transparent); }
+.flash-close {
+  margin-left: auto;
+  min-width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  border: none; background: transparent; cursor: pointer;
+  color: inherit; opacity: .8; border-radius: var(--radius-sm);
+}
+.flash-close:hover { opacity: .5; }
+.flash-close svg { width: 14px; height: 14px; margin: 0; }
+
+/* DB badge (purple pill, §3.f, static L757-771).
+   NOTE: the .live pill wrapper, .live-dot, state classes, and the live-pulse
+   keyframe live in log-table.css (T7's ownership); this file only keeps the
+   badge that sits beside it in the header. */
+.db-badge {
+  display: inline-flex;
+  align-items: center;
+  background: var(--label-purple);
+  color: var(--label-purple-ink);
+  border: 1px solid color-mix(in srgb, var(--label-purple-ink) 30%, transparent);
+  border-radius: var(--pill);
+  padding: 1px 8px;
+  min-height: 20px;
+  font: 500 12px var(--font-mono);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   PRIMER INPUT (static L776-797)
+   ════════════════════════════════════════════════════════════════════ */
+.input {
+  height: 28px;
+  padding: 5px 12px;
+  font: 400 14px var(--font-mono);
+  color: var(--fg-default);
+  background: var(--canvas-bg-inset);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius);
+  outline: none;
+  transition: border-color var(--dur-base) var(--ease-out),
+              box-shadow var(--dur-base) var(--ease-out),
+              background-color var(--dur-base) var(--ease-out);
+}
+.input::placeholder { color: var(--fg-subtle); }
+.input:hover { border-color: var(--fg-muted); }
+.input:focus {
+  border-color: var(--border-accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background: var(--canvas-bg);
+}
+.input:disabled { opacity: .5; background: var(--canvas-bg-inset); }
+.input-medium { height: 32px; }
+
+/* ════════════════════════════════════════════════════════════════════
+   TOAST STACK (§3.g, static L1132-1169)
+   ════════════════════════════════════════════════════════════════════ */
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 48px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+}
+.toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  max-width: 360px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  font: 400 14px var(--font-sans);
+  border: 1px solid;
+  transform: translateY(8px);
+  opacity: 0;
+  transition: transform var(--dur-base) var(--ease-out),
+              opacity var(--dur-base) var(--ease-out);
+}
+.toast.in { transform: translateY(0); opacity: 1; }
+.toast.out { transform: translateY(4px); opacity: 0; }
+.toast svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.toast-success { background: var(--label-success); color: var(--label-success-ink); border-color: color-mix(in srgb, var(--label-success-ink) 30%, transparent); }
+.toast-error { background: var(--label-danger); color: var(--label-danger-ink); border-color: color-mix(in srgb, var(--label-danger-ink) 30%, transparent); }
+.toast-close {
+  margin-left: 4px;
+  border: none; background: transparent; cursor: pointer;
+  color: inherit; opacity: .7; padding: 0;
+  display: flex; align-items: center;
+}
+.toast-close:hover { opacity: 1; }
+.toast-close svg { width: 12px; height: 12px; margin: 0; }
+
+/* ════════════════════════════════════════════════════════════════════
+   MOTION GATES (§5, static L1174-1182) — everything disabled under
+   prefers-reduced-motion. T7's log-table.css carries its own row-in
+   kill; this block covers the chrome elements in T8's ownership.
+   ════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  .toast, .bulk-bar, .jump-pill {
+    transition: none !important;
+  }
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   RESPONSIVE (§3.c mobile) — T8's part of the ≤560px block
+   (vanilla L1187-1200: header 48px, auth-row wraps, input full-width
+   order 3). T7 owns the table part of the same media block in
+   log-table.css; the two coexist.
+   ════════════════════════════════════════════════════════════════════ */
+@media (max-width: 560px) {
+  .header { height: 48px; }
+  .auth-row { flex-wrap: wrap; }
+  .auth-row .input { flex-basis: 100%; order: 3; }
+  .auth-row .btn { flex: 1; justify-content: center; }
+}

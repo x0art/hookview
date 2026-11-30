@@ -245,11 +245,18 @@ def test_import_oversized_body_rejected(client):
 
 # ── 9. Static UI route ────────────────────────────────────────────────────
 def test_index_serves_html_with_expected_ids(client):
+    """GET / must serve the Vite-built dashboard (frontend/dist/index.html).
+
+    The old vanilla page is gone; the markers that prove the new build is
+    being served are the React root div, the module script, and relative
+    asset URLs (base './').
+    """
     r = client.get("/")
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
-    for marker in ('id="apiKey"', 'id="connectBtn"', 'id="logBody"', 'id="logContainer"'):
-        assert marker in r.text
+    assert '<div id="root">' in r.text
+    assert "./assets/" in r.text or 'src="./' in r.text
+    assert "hookview" in r.text.lower()  # title
 
 
 # ── DB switch atomicity ───────────────────────────────────────────────────
