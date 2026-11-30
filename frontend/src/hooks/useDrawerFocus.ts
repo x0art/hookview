@@ -9,10 +9,9 @@
 // (vanilla L3018 document.contains guard). No library; ~50 lines.
 //
 // Scope note: the detail modal (T9) renders above the drawer and owns its own
-// trap; the vanilla guarded its drawer trap with a `detailState.open` check
-// (L3027). The modal's inert scrim keeps body focus inside the modal, and T9
-// can add a modal-open flag to this hook if both are ever open at once — the
-// trap here is correct on its own.
+// trap. The keydown handler yields whenever another aria-modal dialog exists
+// (vanilla's `detailState.open` guard, L3027), so both traps never fight over
+// Tab. The drawer's focus restore on unmount is otherwise unchanged.
 
 import { useEffect, useRef, type RefObject } from 'react';
 
@@ -48,6 +47,10 @@ export function useDrawerFocus({
     const onKeydown = (e: KeyboardEvent): void => {
       const dialog = dialogRef.current;
       if (!dialog) return;
+      // Yield to a detail modal opened over the drawer: both traps would
+      // otherwise fight over Tab (the modal owns its own trap).
+      const otherModal = document.querySelector('[role="dialog"][aria-modal="true"]');
+      if (otherModal && !dialog.contains(otherModal)) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();

@@ -93,7 +93,7 @@ svg { display: block; }
   border-color: var(--border-danger);
 }
 .btn-danger:hover:not(:disabled) { background: var(--btn-danger-hover); }
-.btn-danger:active:not(:disabled) { background: #ae312e; }
+.btn-danger:active:not(:disabled) { background: var(--btn-danger-active); }
 
 /* icon-only button: 28×28, 16px glyph (§3.a, static L269-291) */
 .btn-icon {
@@ -296,7 +296,7 @@ svg { display: block; }
               background-color var(--dur-base) var(--ease-out);
 }
 .toggle-track.active { background: var(--accent-emphasis); border-color: var(--border-success); }
-.toggle-track.active .toggle-knob { transform: translate(13px, -50%); background: #fff; }
+.toggle-track.active .toggle-knob { transform: translate(13px, -50%); background: var(--fg-on-emphasis); }
 
 /* ── Main log column (static L465-466) — hosts T7's LogTable ── */
 .main-area { flex: 1; min-height: 0; display: flex; }
@@ -352,10 +352,8 @@ svg { display: block; }
 .flash-close:hover { opacity: .5; }
 .flash-close svg { width: 14px; height: 14px; margin: 0; }
 
-/* DB badge (purple pill, §3.f, static L757-771).
-   NOTE: the .live pill wrapper, .live-dot, state classes, and the live-pulse
-   keyframe live in log-table.css (T7's ownership); this file only keeps the
-   badge that sits beside it in the header. */
+/* DB badge (purple pill, §3.f, static L757-771) — sits beside the .live pill
+   in the header; the pill itself is owned by log-table.css. */
 .db-badge {
   display: inline-flex;
   align-items: center;

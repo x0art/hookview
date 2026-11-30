@@ -17,7 +17,7 @@
 //   L2882-2897 resetForSearch                  → virtualizer.resetForSearch
 //   L2606-2632 copy prefetch                    → api.prefetchMissing
 //   L2793-2850 db switch + rollback            → switchDb / newDb
-//   L2554-2604 chunked bulk delete             → api.bulkDelete
+//   L2554-2604 chunked bulk delete             → api.bulkDeleteChunk
 
 import {
   useCallback,
@@ -30,7 +30,7 @@ import {
 import {
   activateDb,
   AuthError,
-  bulkDelete,
+  bulkDeleteChunk,
   clearDisplayed,
   createDb,
   deleteLog,
@@ -51,6 +51,7 @@ import type {
   LogEntry,
 } from '../types';
 import { LogStream } from '../sse';
+import { BULK_CHUNK } from '../api';
 import {
   addLog as addLogBookkeeping,
   newLogEntryBookkeeping,
@@ -88,6 +89,10 @@ export interface LogStreamState {
   sseAdded: Set<number>;
   /** Ids removed since last render (deleted slots). */
   pendingBump: number;
+  /** Increments when a sticky SSE append needs an instant scroll-to-bottom. */
+  scrollBottomNonce: number;
+  /** Writes fetched history pages into the shared cache (vanilla L2153). */
+  ingestPages: (items: LogEntry[]) => void;
 
   // ── Sticky machine (spec §4 / brief §B) ──
   sticky: Sticky;
@@ -117,7 +122,7 @@ export interface LogStreamState {
   setQuery: (q: string) => void;
 
   // ── Bulk ops ──
-  /** Chunked bulk delete (api.bulkDelete). Confirm is the CALLER's job. */
+  /** Chunked bulk delete (api.bulkDeleteChunk). Confirm is the CALLER's job. */
   bulkDelete: () => Promise<void>;
   /** Copy selected rows as CSV (prefetches missing rows first, L2606-2632). */
   copySelectedAsCsv: () => Promise<string>;
@@ -158,9 +163,16 @@ export interface LogStreamState {
   deleteLog: (id: number) => Promise<void>;
   /** Refetch the authoritative total (limit-1, L2206/L2587 pattern). */
   refreshTotal: () => Promise<void>;
+  /** Cache a page fetched by LogTable's virtual window (vanilla L2153). */
 }
 
-export function useLogStream(): LogStreamState {
+/** Notification channel supplied by App (which lives inside ToastsProvider). */
+export interface LogStreamNotify {
+  flash: (msg: string, kind?: 'error' | 'success' | 'attention') => void;
+  toast: (msg: string, kind?: 'success' | 'error' | 'attention') => void;
+}
+
+export function useLogStream(notify?: LogStreamNotify): LogStreamState {
   // ── Bookkeeping state (mutated in place; rendered via a version counter) ──
   const bkRef = useRef(newLogEntryBookkeeping());
 
@@ -173,6 +185,8 @@ export function useLogStream(): LogStreamState {
   // ── Render trigger: bump after any in-place bookkeeping mutation ──
   const [version, setVersion] = useState(0);
   const bump = useCallback(() => setVersion((v) => v + 1), []);
+  const scrollBottomRef = useRef(0);
+  const [scrollBottomNonce, setScrollBottomNonce] = useState(0);
 
   // ── Selection model (L2388-2498) ──
   const selRef = useRef<{
@@ -211,6 +225,17 @@ export function useLogStream(): LogStreamState {
   const toggleAutoScroll = useCallback(
     () => setAutoFollow(!autoScroll),
     [autoScroll, setAutoFollow],
+  );
+
+  /** Vanilla L2153 — fetched pages must enter the shared cache or their
+   *  slots stay skeletons forever. Called by LogTable's fetch-window. */
+  const ingestPages = useCallback(
+    (items: LogEntry[]) => {
+      const bk = bkRef.current;
+      for (const it of items) bk.cache.set(it.id, it);
+      bump();
+    },
+    [bump],
   );
 
   // ── Derived: visible logs + totals (recomputed on every version bump) ──
@@ -274,14 +299,14 @@ export function useLogStream(): LogStreamState {
   }, [version, selected]);
 
   // ── Ops: internal helpers the returned callbacks close over ──
-  const loadHistory = useCallback(async () => {
+  const loadHistory = useCallback(async (qOverride?: string) => {
     const key = apiKey;
     if (!key) return;
     const bk = bkRef.current;
     try {
       const sseDelta = bk.sseAdded.size;
       const { items, total: serverTotal, floorId: floor } = await apiLoadHistory(key, {
-        q: query || undefined,
+        q: qOverride ?? (query || undefined),
       });
       const newTotal = serverTotal + sseDelta;
       bk.total = newTotal;
@@ -296,10 +321,12 @@ export function useLogStream(): LogStreamState {
       if (err instanceof AuthError) {
         setAuthError(true);
         setStatus('OFFLINE');
+        notify?.flash('Invalid API key — check your key and reconnect');
+      } else {
+        notify?.flash('Failed to load log history');
       }
-      // L2220-2221 — the flash toast is T8's channel; swallow here.
     }
-  }, [apiKey, query, stickyHook, bump]);
+  }, [apiKey, query, stickyHook, bump, notify]);
 
   const addLog = useCallback(
     (log: LogEntry) => {
@@ -314,6 +341,10 @@ export function useLogStream(): LogStreamState {
         void loadHistory();
       }
       if (result.pendingBump) stickyHook.onEntryArrived();
+      if (result.scrollBottom) {
+        scrollBottomRef.current++;
+        setScrollBottomNonce(scrollBottomRef.current);
+      }
       if (result.queuedRender || result.scrollBottom || result.pendingBump) {
         bump();
       }
@@ -351,7 +382,7 @@ export function useLogStream(): LogStreamState {
       setQueryValue(trimmed);
       // L2852-2867 — reset the client space, then refetch with the new q.
       resetForSearch();
-      void loadHistory();
+      void loadHistory(trimmed);
     },
     [query, resetForSearch, loadHistory],
   );
@@ -449,11 +480,13 @@ export function useLogStream(): LogStreamState {
     const key = apiKey;
     if (!key || selectedIds.length === 0) return;
     try {
-      const result: BulkDeleteResponse = await bulkDelete(key, selectedIds);
-      // L2588-2594 — drop the deleted ids from cache + selection.
-      const ids = result.ids && result.ids.length ? result.ids : selectedIds;
-      for (const id of ids) {
-        removeLog(id);
+      // L2574-2595 — delete in chunks; drop each chunk's ids as it resolves
+      // so the grid reflects progress without waiting for every chunk.
+      for (let i = 0; i < selectedIds.length; i += BULK_CHUNK) {
+        const chunk = selectedIds.slice(i, i + BULK_CHUNK);
+        const result: BulkDeleteResponse = await bulkDeleteChunk(key, chunk);
+        const ids = result.ids && result.ids.length ? result.ids : chunk;
+        for (const id of ids) removeLog(id);
       }
       clearSelection();
       // L2599-2602 — refetch the authoritative total.
@@ -464,6 +497,8 @@ export function useLogStream(): LogStreamState {
         setAuthError(true);
         setStatus('OFFLINE');
       }
+      // Non-auth failures belong to the caller's flash channel (BulkBar).
+      throw err;
     }
   }, [apiKey, selectedIds, removeLog, clearSelection, refreshTotalFn, bump]);
 
@@ -595,13 +630,17 @@ export function useLogStream(): LogStreamState {
     try {
       await deleteLog(key, id);
       removeLog(id);
+      notify?.toast('Deleted log #' + id);
     } catch (err) {
       if (err instanceof AuthError) {
         setAuthError(true);
         setStatus('OFFLINE');
+        notify?.flash('Invalid API key — check your key and reconnect');
+      } else {
+        notify?.flash('Delete failed: ' + (err as Error).message);
       }
     }
-  }, [apiKey, removeLog]);
+  }, [apiKey, removeLog, notify]);
 
   // ── Clear displayed (L2980-2985 — client-space reset only, no API call) ──
   const doClearDisplayed = useCallback(() => {
@@ -611,6 +650,13 @@ export function useLogStream(): LogStreamState {
   }, [resetForSearch, bump]);
 
   // ── SSE stream wiring (sse.ts LogStream + L2650-2738) ──
+  // LogStream is constructed once per connect, so its event callbacks must
+  // reach the CURRENT closures (query/autoScroll change after connect).
+  const handlersRef = useRef({ addLog, removeLog, loadHistory, resetForSearch, loadDbList });
+  handlersRef.current = { addLog, removeLog, loadHistory, resetForSearch, loadDbList };
+
+  // onEvent handlers go through handlersRef; onStatus only uses stable
+  // setters. Deps: refreshTotalFn plus the (stable) notify channel.
   const startStream = useCallback(
     (key: string) => {
       // Tear down any existing stream before starting a new one.
@@ -625,21 +671,26 @@ export function useLogStream(): LogStreamState {
           // 403 → authError=true, status OFFLINE, NO reconnect (sse.ts enforces).
           setAuthError(true);
           setStatus('OFFLINE');
+          notify?.flash('Invalid API key — check your key and reconnect');
+        },
+        onError: (msg) => {
+          notify?.flash('Connection lost: ' + msg);
         },
         onEvent: (evt) => {
+          const h = handlersRef.current;
           if (evt.type === 'log') {
-            addLog(evt.log as LogEntry);
+            h.addLog(evt.log as LogEntry);
           } else if (evt.type === 'delete') {
-            removeLog(evt.id);
+            h.removeLog(evt.id);
           } else if (evt.type === 'db') {
             // L2707-2711 — db event → set label, reset space (reloadForActiveDb
             // also resets initDone so the next loadHistory re-inits the floor),
             // reload, refresh the db list.
             setActiveDb(evt.active);
             initDoneRef.current = false;
-            resetForSearch();
-            void loadHistory();
-            void loadDbList();
+            h.resetForSearch();
+            void h.loadHistory();
+            void h.loadDbList();
           }
           // 'connected' needs no handler — the stream already fires onStatus.
         },
@@ -664,7 +715,7 @@ export function useLogStream(): LogStreamState {
         }
       })();
     },
-    [addLog, removeLog, loadDbList, loadHistory, refreshTotalFn, resetForSearch],
+    [refreshTotalFn, notify],
   );
 
   const connect = useCallback(
@@ -721,6 +772,8 @@ export function useLogStream(): LogStreamState {
     baseId,
     sseAdded,
     pendingBump,
+    scrollBottomNonce,
+    ingestPages,
 
     // Sticky
     sticky: stickyHook.sticky,

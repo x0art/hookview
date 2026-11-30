@@ -53,7 +53,10 @@ export function onEntryArrived(m: StickyModel): StickyModel {
 export function onScroll(m: StickyModel, nearBottom: boolean): StickyModel {
   if (nearBottom) {
     // Resume-on-reach (brief §B.3): entering the bottom zone re-sticks and
-    // clears the pill (L2305-2309 hideJumpPill on transition into near-bottom).
+    // clears the pill (L2305-2309). OFF is explicit (auto-scroll disabled):
+    // reaching the bottom must not silently re-enable following — only the
+    // user's resume (jump pill / toggle) does that.
+    if (m.state === 'OFF') return m;
     if (m.state !== 'STICKY') return { state: 'STICKY', pendingCount: 0 };
     return m;
   }

@@ -255,8 +255,17 @@ def test_index_serves_html_with_expected_ids(client):
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
     assert '<div id="root">' in r.text
-    assert "./assets/" in r.text or 'src="./' in r.text
-    assert "hookview" in r.text.lower()  # title
+    assert './assets/' in r.text
+    assert 'hookview' in r.text.lower()  # title
+
+    # Prove the referenced hashed asset is actually served by the app, not
+    # merely named in the HTML (guards stale/missing dist after a rebuild).
+    import re
+    m = re.search(r'src="(\./assets/[^"]+\.js)"', r.text)
+    assert m, 'no module script src in the built index'
+    asset = client.get('/' + m.group(1).removeprefix('./'))
+    assert asset.status_code == 200
+    assert 'javascript' in asset.headers['content-type']
 
 
 # ── DB switch atomicity ───────────────────────────────────────────────────

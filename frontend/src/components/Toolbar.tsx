@@ -42,6 +42,12 @@ export function Toolbar({ hook }: { hook: LogStreamState }) {
     setSearch(hook.query);
   }, [hook.query]);
 
+  // The DB label changes from SSE `db` events and newDb(), not just from
+  // this picker — keep the <select> in sync (vanilla L2767-2768).
+  useEffect(() => {
+    setDbName(hook.activeDb);
+  }, [hook.activeDb]);
+
   const onSearchInput = (value: string) => {
     setSearch(value);
     clearTimeout(debounceRef.current);

@@ -108,6 +108,7 @@ export async function loadHistory(
   // Floor probe: the oldest entry after id 0 (vanilla L2201-2211).
   const probe = await fetch("/logs?limit=1&after_id=0" + qPart, { headers: authHeaders(key) });
   let floorId: number;
+  if (probe.status === 403) throw new AuthError();
   if (probe.ok) {
     const pd = (await probe.json()) as LogListResponse;
     floorId = pd.items && pd.items.length ? pd.items[0].id : (minId ?? 1);
@@ -297,6 +298,26 @@ export async function refreshTotal(key: string, q?: string): Promise<number> {
   if (!res.ok) throw new Error("Total refresh failed (" + res.status + ")");
   const data = (await res.json()) as LogListResponse;
   return data.total;
+}
+
+/** Delete one chunk of ids (the hook owns the 500-row chunk loop). */
+export async function bulkDeleteChunk(key: string, ids: number[]): Promise<BulkDeleteResponse> {
+  const res = await fetch("/logs/delete-bulk", {
+    method: "POST",
+    headers: { ...authHeaders(key), "Content-Type": "application/json" },
+    body: JSON.stringify({ ids }),
+  });
+  if (res.status === 403) throw new AuthError();
+  if (!res.ok) {
+    let detail = "HTTP " + res.status;
+    try {
+      detail = (await res.json()).detail || detail;
+    } catch {
+      /* body was not JSON */
+    }
+    throw new Error("Bulk delete failed: " + detail);
+  }
+  return (await res.json()) as BulkDeleteResponse;
 }
 
 /**

@@ -18,7 +18,7 @@
 // (logs, rangeIndex, total, sseAdded, pendingBump, markScrolledUp,
 // resumeFromPill, jumpPillText, selected, selectAllState, selectAll,
 // toggleSelect, shiftRangeSelect, selectAllVisible, clearSelection, pretty,
-// deleteLog, query, apiKey, activeDb) — never the hook internals.
+// deleteLog, query, apiKey, activeDb, scrollBottomNonce) — never the hook internals.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fetchPage, PAGE } from '../api';
@@ -33,6 +33,7 @@ import {
 } from '../virtualizer';
 import type { LogEntry } from '../types';
 import type { LogStreamState } from '../hooks/useLogStream';
+import { useToasts } from '../hooks/useToasts';
 import { NEAR_BOTTOM_PX } from '../hooks/useSticky';
 import './log-table.css';
 
@@ -63,6 +64,8 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
   // Bumped after a background page-fetch settles so skeleton slots repaint
   // (vanilla queueRender() inside fetchPage, L2161).
   const [paintNonce, setPaintNonce] = useState(0);
+  const { flash } = useToasts();
+  const renderFailedRef = useRef(false);
 
   const totalSlots = hook.rangeIndex.totalSlots();
   const rangeIndex = hook.rangeIndex;
@@ -105,11 +108,15 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
                 // L2156-2159 — lower the floor when a fetched page extends it.
                 if (index.baseId === null || it.id < index.baseId) index.baseId = it.id;
               }
+              // L2153 — fetched items must enter the shared cache; otherwise
+              // their slots stay skeletons and refetch on every paint.
+              hook.ingestPages(resp.items);
               // L2160-2162 — the edgeEmptyFetchKey memo.
               edgeEmptyRef.current = p.dir === 'edge' && resp.items.length === 0;
-            } catch {
-              // L2153 — page-fetch failures stay skeletons until the next
-              // scroll or state change; swallow like the vanilla.
+            } catch (err) {
+              // L2153 — slots stay skeletons until the next scroll/paint;
+              // surface the failure via the shared notify channel.
+              if ((err as Error).name !== 'AbortError') flash('Failed to load logs');
             } finally {
               inFlightRef.current.delete(p.key);
               setPaintNonce((n) => n + 1); // L2161 queueRender()
@@ -118,7 +125,7 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
         });
       if (jobs.length) void runClamped(jobs, MAX_CONCURRENT);
     },
-    [hook.apiKey, hook.logs, hook.query, rangeIndex],
+    [hook.apiKey, hook.logs, hook.query, hook.ingestPages, rangeIndex, flash],
   );
 
   // ── Window paint (vanilla renderWindow L1979-2042) ──
@@ -126,45 +133,54 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
   // DOM writes in one pass. The memo above the hook values makes it
   // cheap; only container geometry + total matter.
   const paintWindow = useCallback(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    if (totalSlots <= 0) {
-      setTopH(0);
-      setBottomH(0);
-      setCells([]);
-      cursorSlotRef.current = 0;
-      return;
-    }
-    const top = el.scrollTop;
-    const height = el.clientHeight || 600;
-    // L1985-1987 — visible slots ± OVERSCAN, clamped to the slot space.
-    const firstVisible = Math.max(0, Math.floor(top / ROW_H) - OVERSCAN);
-    const lastVisible = Math.min(
-      totalSlots - 1,
-      Math.ceil((top + height) / ROW_H) + OVERSCAN,
-    );
-    const out: RowCell[] = [];
-    const missing: number[] = [];
-    for (let slot = firstVisible; slot <= lastVisible; slot++) {
-      const id = rangeIndex.slotToId(slot);
-      if (id === null || rangeIndex.deleted.has(id)) continue; // L2018 — deleted slots vanish
-      // hook.logs is sorted oldest→newest and the window is ~60 slots wide,
-      // so a linear scan per slot is negligible and keeps the match exact.
-      const log = hook.logs.find((l) => l.id === id);
-      if (log) out.push({ kind: 'row', slot, log });
-      else {
-        out.push({ kind: 'skeleton', slot }); // L2026-2031 — unfetched slot
-        missing.push(slot);
+    try {
+      const el = containerRef.current;
+      if (!el) return;
+      if (totalSlots <= 0) {
+        setTopH(0);
+        setBottomH(0);
+        setCells([]);
+        cursorSlotRef.current = 0;
+        return;
+      }
+      const top = el.scrollTop;
+      const height = el.clientHeight || 600;
+      // L1985-1987 — visible slots ± OVERSCAN, clamped to the slot space.
+      const firstVisible = Math.max(0, Math.floor(top / ROW_H) - OVERSCAN);
+      const lastVisible = Math.min(
+        totalSlots - 1,
+        Math.ceil((top + height) / ROW_H) + OVERSCAN,
+      );
+      const out: RowCell[] = [];
+      const missing: number[] = [];
+      for (let slot = firstVisible; slot <= lastVisible; slot++) {
+        const id = rangeIndex.slotToId(slot);
+        if (id === null || rangeIndex.deleted.has(id)) continue; // L2018 — deleted slots vanish
+        // hook.logs is sorted oldest→newest and the window is ~60 slots wide,
+        // so a linear scan per slot is negligible and keeps the match exact.
+        const log = hook.logs.find((l) => l.id === id);
+        if (log) out.push({ kind: 'row', slot, log });
+        else {
+          out.push({ kind: 'skeleton', slot }); // L2026-2031 — unfetched slot
+          missing.push(slot);
+        }
+      }
+      // L2023 / L2026 — spacers bookend the mounted rows so the scrollbar
+      // spans the full totalSlots * ROW_H space.
+      setTopH(firstVisible * ROW_H);
+      setBottomH(Math.max(0, (totalSlots - 1 - lastVisible) * ROW_H));
+      setCells(out);
+      cursorSlotRef.current = firstVisible;
+      if (missing.length) requestFetchForSlots(missing); // L2042
+      renderFailedRef.current = false;
+    } catch (err) {
+      console.error('Render failed', err);
+      if (!renderFailedRef.current) {
+        renderFailedRef.current = true;
+        flash('Render failed - refresh to recover');
       }
     }
-    // L2023 / L2026 — spacers bookend the mounted rows so the scrollbar
-    // spans the full totalSlots * ROW_H space.
-    setTopH(firstVisible * ROW_H);
-    setBottomH(Math.max(0, (totalSlots - 1 - lastVisible) * ROW_H));
-    setCells(out);
-    cursorSlotRef.current = firstVisible;
-    if (missing.length) requestFetchForSlots(missing); // L2042
-  }, [totalSlots, rangeIndex, hook.logs, requestFetchForSlots]);
+  }, [totalSlots, rangeIndex, hook.logs, requestFetchForSlots, flash]);
 
   // ── Scroll: rAF-throttled paint + sticky machine (L2300-2316) ──
   useEffect(() => {
@@ -193,6 +209,13 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
   useEffect(() => {
     paintWindow();
   }, [paintWindow, paintNonce]);
+
+  // Sticky SSE appends: land on the newest row instantly (no smooth motion).
+  useEffect(() => {
+    if (hook.sticky !== 'STICKY') return;
+    const el = containerRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [hook.scrollBottomNonce]);
 
   // ── Scroll-to helpers (vanilla scrollToBottomOfList L2268-2277) ──
   const reducedMotion =

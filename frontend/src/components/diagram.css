@@ -33,7 +33,7 @@
   height: 4px;
   border-radius: var(--pill);
   background: var(--canvas-bg-inset);
-  animation: dg-skeleton-pulse 120ms var(--ease-out) infinite alternate;
+  animation: dg-skeleton-pulse var(--dur-fast) var(--ease-out) infinite alternate;
 }
 @keyframes dg-skeleton-pulse {
   from { opacity: 1; }

@@ -108,6 +108,15 @@ export function ToastsProvider({ children }: { children: ReactNode }) {
       // Cap the stack at 3 (vanilla L1640) — the oldest visible drops.
       const room = Math.max(0, 3 - prev.length);
       const kept = room === prev.length ? prev : prev.slice(prev.length - room);
+      // Clear evicted toasts' dismissal timers: ids are never reused, but a
+      // pending timer would still call dismissToast after the toast is gone.
+      for (const old of prev.slice(0, prev.length - kept.length)) {
+        const timer = timersRef.current.get(old.id);
+        if (timer !== undefined) {
+          window.clearTimeout(timer);
+          timersRef.current.delete(old.id);
+        }
+      }
       return [...kept, { id, msg, kind, sticky, out: false }];
     });
     if (!sticky) {

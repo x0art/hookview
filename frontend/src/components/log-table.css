@@ -14,12 +14,11 @@
    - L664-676 row-in keyframe (data-fresh), skeleton shimmer block
    - L678-692 empty state
    - L694-721 jump pill (absolute bottom-center in .log-shell)
-   - L724-754 live pill + live-pulse keyframe (2s, verbatim)
+   - L724-754 live pill + live-pulse keyframe (2s, verbatim; owned here)
    - L1174-1179 + L1187-1198 reduced-motion gates + ≤560px media block
      (the auth-row half of that block lives in T8's chrome.css)
    - L525-542 status footer bar
-   - The .btn/.btn-primary base + .live/.live-dot/live-pulse are owned by
-     T8's chrome.css (L55-95, L361-388) — referenced, not redefined here.
+   - The .btn/.btn-primary base is owned by T8's chrome.css (L55-95).
    ════════════════════════════════════════════════════════════════════ */
 
 /* L179 — only the log panel scrolls; the page itself never does. */
@@ -47,7 +46,7 @@ html, body { overflow-x: clip; }
   overflow-y: auto;
   overflow-anchor: auto;
   position: relative;
-  scroll-padding-top: 40px;
+  scroll-padding-top: 72px; /* spec §6 line 519 */
 }
 
 /* ════════════════════════════════════════════════════════════════════
@@ -231,7 +230,7 @@ html, body { overflow-x: clip; }
   background: var(--canvas-bg-inset);
   transform: translateY(-50%);
   opacity: 1;
-  animation: skeleton-pulse 1200ms var(--ease-out) infinite;
+  animation: skeleton-pulse var(--dur-base) var(--ease-out) infinite;
 }
 /* Skeleton shimmer: opacity-only breathing (no background-color keyframes),
    gated under reduced-motion below. */
@@ -283,12 +282,11 @@ html, body { overflow-x: clip; }
   gap: 6px;
   min-height: 32px;
   padding: 4px 14px;
-  border: none;
+  border: 1px solid var(--border-default); /* spec §7.5: no shadows outside modal/drawer/toast */
   border-radius: var(--pill);
   background: var(--accent-emphasis);
   color: var(--fg-on-emphasis);
   font: 500 13px var(--font-sans);
-  box-shadow: var(--shadow-md);
   cursor: pointer;
   opacity: 0;
   pointer-events: none;
@@ -327,11 +325,37 @@ html, body { overflow-x: clip; }
 }
 
 /* ════════════════════════════════════════════════════════════════════
-   LIVE indicator (§3.f)
-   NOTE: the .live / .live-dot / live-pulse CSS (incl. the 2s pulse keyframe,
-   vanilla L724-754) is owned by T8's chrome.css (there L361-388) — this
-   file deliberately does not duplicate it. LiveDot.tsx renders the markup.
+   LIVE indicator (§3.f, vanilla L724-754) — LiveDot.tsx renders the markup.
    ════════════════════════════════════════════════════════════════════ */
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: var(--pill);
+  border: 1px solid var(--border-default);
+  background: var(--canvas-bg-subtle);
+  font: 600 11px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--fg-muted);
+}
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-subtle); flex-shrink: 0; }
+.live-connected { color: var(--fg-success); }
+.live-connected .live-dot { background: var(--fg-success); }
+.live-connecting { color: var(--fg-attention); }
+.live-connecting .live-dot { background: var(--fg-attention); }
+.live-disconnected { color: var(--fg-danger); }
+.live-disconnected .live-dot { background: var(--fg-danger); }
+
+@keyframes live-pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fg-success) 45%, transparent); }
+  100% { box-shadow: 0 0 0 6px transparent; }
+}
+.live-connected .live-dot { animation: live-pulse 2s var(--ease-out) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .live-connected .live-dot { animation: none; }
+}
 
 /* ════════════════════════════════════════════════════════════════════
    Focus (spec §3: :focus-visible → 4px ring, instant)

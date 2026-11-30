@@ -15,8 +15,9 @@
 // T11's TesterDrawer is mounted with the testerOpen state owned here (per
 // its props contract { open, onClose, key }).
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useLogStream } from './hooks/useLogStream';
+import { useToasts } from './hooks/useToasts';
 import type { LogEntry } from './types';
 import { Header } from './components/Header';
 import { AuthRow } from './components/AuthRow';
@@ -29,7 +30,10 @@ import { LogTable } from './components/LogTable';
 import { DetailModal } from './components/DetailModal';
 
 export default function App() {
-  const hook = useLogStream();
+  // One notify channel for all hook-level errors/status: App is inside
+  // ToastsProvider, so flash (inline banner) + toast (stack) come from here.
+  const { flash, toast } = useToasts();
+  const hook = useLogStream({ flash, toast });
   const [testerOpen, setTesterOpen] = useState(false);
   const [detailLog, setDetailLog] = useState<LogEntry | null>(null);
   // The row action element that opened the modal — DetailModal restores
@@ -39,14 +43,18 @@ export default function App() {
   const triggerRef = useRef<HTMLElement | null>(null);
 
   const openTester = () => setTesterOpen(true);
+  // Stable identity: useDrawerFocus/useModalFocus re-run their focus effects
+  // whenever onClose changes, so an inline arrow would steal focus on every
+  // live-log render (L3027-3038).
+  const closeTester = useCallback(() => setTesterOpen(false), []);
   const openDetail = (log: LogEntry, trigger: HTMLElement | null) => {
     triggerRef.current = trigger;
     setDetailLog(log);
   };
-  const closeDetail = () => {
+  const closeDetail = useCallback(() => {
     setDetailLog(null);
     triggerRef.current = null;
-  };
+  }, []);
 
   const filtered = hook.query.length > 0;
 
@@ -71,7 +79,7 @@ export default function App() {
       />
       <TesterDrawer
         open={testerOpen}
-        onClose={() => setTesterOpen(false)}
+        onClose={closeTester}
         key={hook.apiKey || 'anonymous'}
       />
       <DetailModal

@@ -25,6 +25,7 @@ import {
   useState,
 } from 'react';
 import type { RefObject } from 'react';
+import { createPortal } from 'react-dom';
 
 import {
   applyDefaultExpansion,
@@ -196,7 +197,7 @@ export function DetailModal({ entry, onClose, triggerRef }: DetailModalProps) {
     }
   }, [tab, selectTab]);
 
-  return (
+  return createPortal(
     <div
       ref={overlayRef}
       className={'modal-scrim' + (entered ? ' open' : '') + (fullscreen ? ' fullscreen' : '')}
@@ -258,6 +259,7 @@ export function DetailModal({ entry, onClose, triggerRef }: DetailModalProps) {
           <button
             type="button"
             className="modal-tab"
+            id="tabKeys"
             role="tab"
             aria-selected={tab === 'keys'}
             aria-controls="panelKeys"
@@ -272,6 +274,7 @@ export function DetailModal({ entry, onClose, triggerRef }: DetailModalProps) {
           <button
             type="button"
             className="modal-tab"
+            id="tabDiagram"
             role="tab"
             aria-selected={tab === 'diagram'}
             aria-controls="panelDiagram"
@@ -307,20 +310,22 @@ export function DetailModal({ entry, onClose, triggerRef }: DetailModalProps) {
             tabIndex={0}
             data-active={tab === 'diagram'}
           >
-            {/* T10: the lazy diagram, per the slot contract — DiagramTab
-                receives { json: entry.payload, theme }; keep
-                data-diagram-slot on this div (Diagram's ResizeObserver
-                re-fit covers fullscreen). */}
+            {/* T10: keep data-diagram-slot on this div (Diagram's
+                ResizeObserver re-fit covers fullscreen), but mount the lazy
+                DiagramTab only while its tab is active — a display:none panel
+                still mounts React children and would fetch the chunk on every
+                modal open. */}
             <div
               data-diagram-slot
               className="diagram-slot"
             >
-              <DiagramTab json={entry.payload} theme={theme} />
+              {tab === 'diagram' && <DiagramTab json={entry.payload} theme={theme} />}
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

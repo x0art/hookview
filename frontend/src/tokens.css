@@ -39,6 +39,7 @@
   --btn-neutral-active: #e6eaef;
   --btn-danger-bg: #da3633;
   --btn-danger-hover: #f85149;
+  --btn-danger-active: #ae312e;
   --btn-danger-text: #ffffff;
 
   /* 1.4 Label tints (bg / ink pairs) */
@@ -62,8 +63,8 @@
   --dur-fast: 100ms;
   --dur-base: 150ms;
   --dur-slow: 200ms;
-  /* per spec §4: ease-out class curve substituted for the vanilla cubic-bezier(0, 0, 1, 1) */
-  --ease-out: cubic-bezier(0.33, 0, 0.67, 1);
+  /* per spec §1.5/§5: linear/ease-out curve (no spring) */
+  --ease-out: cubic-bezier(0, 0, 1, 1);
 
   /* 1.6 Syntax colors */
   --syntax-fg: #1f2328;
@@ -124,6 +125,7 @@
   --btn-neutral-active: #282e36;
   --btn-danger-bg: #da3633;
   --btn-danger-hover: #f85149;
+  --btn-danger-active: #ae312e;
   --btn-danger-text: #ffffff;
 
   /* 1.4 Label tints */

@@ -7,7 +7,7 @@
 //
 // - "N selected" label.
 // - Delete: window.confirm → hook.bulkDelete() (the 500-row chunking lives
-//   inside the hook / api.bulkDelete; vanilla L2574-2604).
+//   inside the hook / api.bulkDeleteChunk; vanilla L2574-2604).
 // - Copy CSV / Copy JSON: hook.copySelectedAsCsv/Json + navigator.clipboard
 //   + toasts (vanilla L2606-2632; copyText fallback is in derive.ts, the
 //   hooks return the text so we write it to the clipboard here).
@@ -16,6 +16,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LogStreamState } from '../hooks/useLogStream';
 import { AuthError } from '../api';
+import { copyText } from '../derive';
 import { useToasts } from '../hooks/useToasts';
 
 export function BulkBar({ hook }: { hook: LogStreamState }) {
@@ -62,22 +63,20 @@ export function BulkBar({ hook }: { hook: LogStreamState }) {
 
   const copyCsv = async () => {
     const text = await hook.copySelectedAsCsv();
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Copied ' + selected + ' rows as CSV');
-    } catch {
+    if (!(await copyText(text))) {
       flash('Copy failed — clipboard unavailable');
+      return;
     }
+    toast('Copied ' + selected + ' rows as CSV');
   };
 
   const copyJson = async () => {
     const text = await hook.copySelectedAsJson();
-    try {
-      await navigator.clipboard.writeText(text);
-      toast('Copied ' + selected + ' rows as JSON');
-    } catch {
+    if (!(await copyText(text))) {
       flash('Copy failed — clipboard unavailable');
+      return;
     }
+    toast('Copied ' + selected + ' rows as JSON');
   };
 
   if (!mounted) return null;

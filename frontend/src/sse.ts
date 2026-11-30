@@ -28,6 +28,7 @@ export interface LogStreamHandlers {
   onEvent: (evt: SseEvent) => void;
   onStatus?: (status: StreamStatus) => void;
   onAuthFail?: (msg: string) => void;
+  onError?: (msg: string) => void;
 }
 
 export interface LogStreamOptions {
@@ -35,6 +36,7 @@ export interface LogStreamOptions {
   onEvent: (evt: SseEvent) => void;
   onStatus?: (status: StreamStatus) => void;
   onAuthFail?: (msg: string) => void;
+  onError?: (msg: string) => void;
 }
 
 // Static L2660-2738 — fetch + ReadableStream reader with the CRLF line
@@ -46,6 +48,7 @@ export class LogStream {
   private onEvent: (evt: SseEvent) => void;
   private onStatus?: (status: StreamStatus) => void;
   private onAuthFail?: (msg: string) => void;
+  private onError?: (msg: string) => void;
 
   private abortController: AbortController | null = null;
   private intentionalDisconnect = false;
@@ -61,6 +64,7 @@ export class LogStream {
     this.onEvent = opts.onEvent;
     this.onStatus = opts.onStatus;
     this.onAuthFail = opts.onAuthFail;
+    this.onError = opts.onError;
   }
 
   start(): void {
@@ -153,9 +157,13 @@ export class LogStream {
       this.onStatus?.('disconnected');
       if (this.authFailed) {
         // 403 path: onAuthFail already fired; no reconnect.
-      } else if (this.onAuthFail === undefined && (err as Error).message === 'Invalid API key') {
+      } else if ((err as Error).message === 'Invalid API key') {
         // Defensive: non-403 "Invalid API key" (shouldn't happen) treated as auth fail.
         this.authFailed = true;
+        this.onAuthFail?.('Invalid API key');
+      } else if (!this.intentionalDisconnect && !this.stopped) {
+        // Unexpected network loss / non-auth HTTP error — surface once.
+        this.onError?.((err as Error).message || 'Connection lost');
       }
     } finally {
       if (this.connected) {
