@@ -25,10 +25,12 @@ data/*
 .superpowers/
 .omc/
 
-# Frontend build toolchain. The built output under frontend/dist/ IS committed
-# so the app runs without Node; only the toolchain and its caches are ignored.
+# Frontend build toolchain. The built output under frontend/dist/ is NOT
+# committed: build hashes are non-deterministic across machines, so prod must
+# run `npm run build` itself. Only the toolchain and its caches are ignored.
 frontend/node_modules/
 frontend/.vite/
+frontend/dist/
 
 # Environment variables
 .env
