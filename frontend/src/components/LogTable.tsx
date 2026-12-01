@@ -206,9 +206,19 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
 
   // Initial paint + repaint on data change (a fresh connect or a total
   // shift must paint its own window; only scroll fires the listener).
+  // Runs after the scroll container DOM node is committed (the EmptyState →
+  // grid swap mounts it); rAF would miss the first paint when nothing else
+  // triggers a repaint.
   useEffect(() => {
     paintWindow();
   }, [paintWindow, paintNonce]);
+
+  // hasRows flips when totalSlots goes 0 → N on first data load; this
+  // re-runs paintWindow after the grid (and its container ref) has mounted.
+  const hasRows = totalSlots > 0;
+  useEffect(() => {
+    if (hasRows) paintWindow();
+  }, [hasRows, paintWindow]);
 
   // Sticky SSE appends: land on the newest row instantly (no smooth motion).
   useEffect(() => {
@@ -282,12 +292,10 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
     [hook],
   );
 
-  const hasRows = totalSlots > 0;
-
   return (
     <div className="log-shell">
       <div
-        className="log-container"
+        ref={containerRef}
         role="grid"
         aria-label="Log stream"
         aria-rowcount={totalSlots}

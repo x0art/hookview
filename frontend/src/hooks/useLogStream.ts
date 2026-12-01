@@ -299,8 +299,8 @@ export function useLogStream(notify?: LogStreamNotify): LogStreamState {
   }, [version, selected]);
 
   // ── Ops: internal helpers the returned callbacks close over ──
-  const loadHistory = useCallback(async (qOverride?: string) => {
-    const key = apiKey;
+  const loadHistory = useCallback(async (qOverride?: string, keyOverride?: string) => {
+    const key = keyOverride ?? apiKey;
     if (!key) return;
     const bk = bkRef.current;
     try {
@@ -462,8 +462,8 @@ export function useLogStream(notify?: LogStreamNotify): LogStreamState {
   }, [selectAll]);
 
   // ── Bulk ops ──
-  const refreshTotalFn = useCallback(async () => {
-    const key = apiKey;
+  const refreshTotalFn = useCallback(async (keyOverride?: string) => {
+    const key = keyOverride ?? apiKey;
     if (!key) return;
     try {
       const newTotal = await refreshTotal(key, query || undefined);
@@ -563,8 +563,8 @@ export function useLogStream(notify?: LogStreamNotify): LogStreamState {
   );
 
   // ── Databases (L2793-2850) ──
-  const loadDbList = useCallback(async () => {
-    const key = apiKey;
+  const loadDbList = useCallback(async (keyOverride?: string) => {
+    const key = keyOverride ?? apiKey;
     if (!key) return;
     try {
       const data: DbsResponse = await listDbs(key);
@@ -689,8 +689,8 @@ export function useLogStream(notify?: LogStreamNotify): LogStreamState {
             setActiveDb(evt.active);
             initDoneRef.current = false;
             h.resetForSearch();
-            void h.loadHistory();
-            void h.loadDbList();
+            void h.loadHistory(undefined, key);
+            void h.loadDbList(key);
           }
           // 'connected' needs no handler — the stream already fires onStatus.
         },
@@ -703,11 +703,13 @@ export function useLogStream(notify?: LogStreamNotify): LogStreamState {
       // (subsequent connects, L2672-2682).
       void (async () => {
         try {
-          await loadDbList();
+          // Pass `key` explicitly: setApiKey() has not committed yet, so the
+          // closure-captured loadDbList/loadHistory would still see apiKey=''.
+          await loadDbList(key);
           if (initDoneRef.current) {
-            await refreshTotalFn();
+            await refreshTotalFn(key);
           } else {
-            await loadHistory();
+            await loadHistory(undefined, key);
             initDoneRef.current = true;
           }
         } catch {

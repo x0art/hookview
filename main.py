@@ -13,7 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.datastructures import UploadFile as StarletteUploadFile
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, StreamingResponse, Response
 from sse_starlette.sse import EventSourceResponse
 from pydantic import BaseModel, Field
 
@@ -1541,6 +1541,13 @@ async def index():
     if not html_path.is_file():
         raise HTTPException(status_code=503, detail="Dashboard build missing (frontend/dist)")
     return HTMLResponse(content=html_path.read_text(encoding="utf-8"))
+
+
+# Browsers auto-request /favicon.ico on page load. Serving it (204) avoids a
+# spurious 404 in the console for the dashboard; no key needed.
+@app.get("/favicon.ico", include_in_schema=False)
+async def favicon():
+    return Response(status_code=204)
 
 
 # ── Entrypoint ──────────────────────────────────────────────────────────────
