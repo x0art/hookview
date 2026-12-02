@@ -143,6 +143,25 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
         cursorSlotRef.current = 0;
         return;
       }
+      // Pretty mode disables virtualization: the virtualizer assumes fixed
+      // 40px rows, but Pretty makes rows taller (up to 2-line clamp), so the
+      // spacer math (topH/bottomH = slots * 40) is wrong and causes scroll
+      // flicker. Render all rows when Pretty is on.
+      if (hook.pretty) {
+        const allSlots: RowCell[] = [];
+        for (let slot = 0; slot < totalSlots; slot++) {
+          const id = rangeIndex.slotToId(slot);
+          if (id === null || rangeIndex.deleted.has(id)) continue;
+          const log = hook.logs.find((l) => l.id === id);
+          if (log) allSlots.push({ kind: 'row', slot, log });
+          else allSlots.push({ kind: 'skeleton', slot });
+        }
+        setTopH(0);
+        setBottomH(0);
+        setCells(allSlots);
+        cursorSlotRef.current = 0;
+        return;
+      }
       const top = el.scrollTop;
       const height = el.clientHeight || 600;
       // L1985-1987 — visible slots ± OVERSCAN, clamped to the slot space.
@@ -180,7 +199,7 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
         flash('Render failed - refresh to recover');
       }
     }
-  }, [totalSlots, rangeIndex, hook.logs, requestFetchForSlots, flash]);
+  }, [totalSlots, rangeIndex, hook.logs, hook.pretty, requestFetchForSlots, flash]);
 
   // ── Scroll: rAF-throttled paint + sticky machine (L2300-2316) ──
   useEffect(() => {

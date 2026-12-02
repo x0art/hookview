@@ -159,6 +159,10 @@
 .modal-panel { display: none; padding: 16px; }
 .modal-panel[data-active="true"] { display: block; }
 #panelKeys { max-height: 60vh; overflow: auto; }
+/* Diagram panel: JSONCrack's SVG needs an explicit height to render.
+   Give it 60vh (same as Keys) so the diagram has room to draw. */
+#panelDiagram { max-height: 60vh; overflow: auto; }
+#panelDiagram .diagram-slot { height: 100%; min-height: 400px; }
 
 /* ── Keys tree (vanilla L1040-1095) ── */
 .ktree { font: 400 12px/1.6 var(--font-mono); color: var(--syntax-fg); }
