@@ -296,6 +296,7 @@ export function LogTable({ hook, onOpenDetail, onOpenTester }: LogTableProps) {
     <div className="log-shell">
       <div
         ref={containerRef}
+        className="log-container"
         role="grid"
         aria-label="Log stream"
         aria-rowcount={totalSlots}

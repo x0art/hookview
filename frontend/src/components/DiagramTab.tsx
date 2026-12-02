@@ -18,17 +18,41 @@
 // diagram.css, timing identical); when the lazy chunk resolves the
 // skeleton is replaced — never two skeletons at once.
 //
-// Bundle-load failure (vanilla L3412-3426 "Diagram bundle failed to load"
-// copy) is NOT reproduced: a chunk-load failure in the SPA surfaces as a
-// React error-boundary render, and the vanilla's "npm run build" hint
-// targets the old /app/island.js bridge which no longer exists. The
-// remaining fallbacks — 1500-node limit-exceeded (exact vanilla copy,
-// L3371-3376) and parse error (jsoncrack's onParseError, console only,
-// matching the old island's behavior) — live in Diagram.tsx.
+// Bundle-load failure: if the lazy chunk fails to load (network error, 404,
+// CORS), React.lazy throws and Suspense cannot catch it — the error propagates
+// up. Wrap in an error boundary so a chunk-load failure shows a useful message
+// instead of crashing the whole modal. The vanilla's "npm run build" hint is
+// replaced with a practical "reload the page" suggestion.
 
-import { Suspense, lazy } from 'react';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
 
 import './diagram.css';
+
+/** Error boundary that catches lazy chunk load failures and render errors
+    inside the diagram. Shows a fallback panel instead of crashing the modal. */
+class DiagramErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch(err: unknown) {
+    console.error('[hookview] diagram load error:', err);
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="dg-limit" role="alert">
+          <strong>Diagram failed to load</strong>
+          <span>
+            The diagram library could not be fetched or initialized.
+            Reload the page to retry, or use the Keys tab to inspect the payload.
+          </span>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 /** The lazy boundary: the whole Diagram module (incl. jsoncrack-react) is
     one chunk; DiagramTab itself stays in the entry bundle. */
@@ -43,16 +67,18 @@ export interface DiagramTabProps {
 
 export function DiagramTab({ json, theme }: DiagramTabProps) {
   return (
-    <Suspense
-      fallback={
-        <div className="dg-loading">
-          <span className="dg-skeleton" aria-hidden="true" />
-          <span>Diagram loading…</span>
-        </div>
-      }
-    >
-      <Diagram json={json} theme={theme} />
-    </Suspense>
+    <DiagramErrorBoundary>
+      <Suspense
+        fallback={
+          <div className="dg-loading">
+            <span className="dg-skeleton" aria-hidden="true" />
+            <span>Diagram loading…</span>
+          </div>
+        }
+      >
+        <Diagram json={json} theme={theme} />
+      </Suspense>
+    </DiagramErrorBoundary>
   );
 }
 

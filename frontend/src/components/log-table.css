@@ -105,6 +105,19 @@ html, body { overflow-x: clip; }
   text-overflow: ellipsis;
   min-width: 0;
 }
+/* Pretty mode: allow payload cell to wrap vertically; row height grows to fit
+   up to 2 lines (log-table.css:149-155 -webkit-line-clamp), no more. The grid
+   row height is min-height:40px (line 62), so wrapping content expands the row
+   beyond 40px — acceptable trade-off for readable JSON. */
+.log-row > .col-payload { overflow: visible; }
+.log-row .payload-cell.pretty { overflow: visible; }
+.log-row .payload-cell.pretty .msg {
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .log-row .col-select { justify-content: center; }
 .log-row .col-level { font-family: var(--font-sans); }
 .log-row .col-event { font-family: var(--font-sans); }
@@ -146,13 +159,7 @@ html, body { overflow-x: clip; }
 .payload-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .payload-cell.pretty { white-space: pre-wrap; word-break: break-word; }
 .payload-cell .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.payload-cell.pretty .msg {
-  white-space: pre-wrap;
-  word-break: break-word;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
+/* .payload-cell.pretty .msg rules are defined earlier under .log-row > .col-payload */
 
 /* type badges (L617-636) */
 .payload-type-badge {
